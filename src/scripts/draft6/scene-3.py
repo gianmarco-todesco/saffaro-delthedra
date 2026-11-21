@@ -840,6 +840,17 @@ def build():
                                          (frame_of(VANISH[0]), (1.0,) * 3), (f_out, (0.0,) * 3)])
         bl_anim.key_visibility(obj, [(FRAME_START, True), (f_out + 1, False)])
 
+    # --- nell'ultimo fotogramma le catene, gia' svanite, si nascondono: sono in
+    # fila lungo il sole, e un raggio d'ombra che ne attraversa piu' di
+    # transparent_max_bounces le trova opache; restava una fila di ombre
+    # deboli, e il raccordo con la scena 4 (il pavimento vuoto) non tornava ---
+    chain_prefix = KIT.name("chain_")
+    for obj in bpy.data.objects:
+        if obj.type != 'MESH' or not obj.name.startswith(chain_prefix):
+            continue
+        keyed = any(fc.data_path == "hide_render" for fc in bl_anim.action_fcurves(obj))
+        bl_anim.key_visibility(obj, ([] if keyed else [(FRAME_START, True)]) + [(FRAME_END, False)])
+
     # --- la camera: arretra quanto basta perche' la catena nuova, a destra e
     # in cima, resti dentro l'immagine (FRAME_FILL); in PAN gira piano verso
     # sinistra (attorno alla normale del pavimento: nel mondo virtuale e' una
