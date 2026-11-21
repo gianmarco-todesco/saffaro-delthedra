@@ -1,8 +1,8 @@
 # draft6/scene-7.py -- draft5/scene-7.py (lo script di Leo) raccordato con
 # draft6/scene-6.py: il pavimento, il sole, i colori e la posa di M vengono
 # dalla fine di quella scena (assets/data-raccordo/scene6_end_draft6.json,
-# si rifa' con draft5/tools/export_scene6_end.py, si veda li'), e le luci
-# alte si comprimono come nelle altre scene di draft6. Cambia solo la chiamata
+# si rifa' con draft5/tools/export_scene6_end.py, si veda li'): anche
+# l'intensita' del sole e il pavimento di draft6_world. Cambia solo la chiamata
 # in fondo (2026-11-21): le modifiche di Leo a draft5/scene-7.py vanno riportate qui.
 
 import bpy
@@ -1562,7 +1562,6 @@ for _mod in (bl_anim, m_scene, raccordo_6_7):
 # scena 6 e' scuro, e col pavimento chiaro l'orizzonte faceva una riga netta);
 # nel finale il pavimento torna scuro, come la fascia in basso del quadro
 raccordo_6_7.apply(asset_path, data_file=os.path.join("data-raccordo", "scene6_end_draft6.json"),
-                   highlight_rolloff=True,
                    background_corners={"top_left": (196, 200, 220), "top_right": (188, 192, 214),
                                        "bottom_left": (214, 216, 236), "bottom_right": (206, 208, 230)},
                    finale_floor_srgb=(30, 38, 56))

@@ -112,6 +112,7 @@ data = {
     # la direzione verso il sole, nella convenzione di m_scene.sky_rotation
     "toward_sun": [r6(math.cos(e) * math.sin(r)), r6(math.cos(e) * math.cos(r)), r6(math.sin(e))],
     "sky_strength": g["SKY_STRENGTH"], "sun_size_deg": g["SUN_SIZE_DEG"],
+    "sun_intensity": float(sky.sun_intensity),
     "floor": {"z": -g["FLOOR_BELOW"], "roughness": g["FLOOR_ROUGHNESS"],
               "specular": g["FLOOR_SPECULAR"]},
     "background": {"corners": {k: list(v) for k, v in g["BACKGROUND_CORNERS_SRGB"].items()},

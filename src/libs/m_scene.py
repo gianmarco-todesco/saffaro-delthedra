@@ -586,11 +586,34 @@ def wire_material(kit, suffix, color, roughness=0.4, glow_property=None,
 CYCLES_SAMPLES = 256
 
 
+GPU_BACKENDS = ('OPTIX', 'CUDA', 'HIP', 'METAL', 'ONEAPI')   # in ordine di preferenza
+
+
 def use_cycles(scene, samples=CYCLES_SAMPLES):
     """Il motore dei video: Cycles, coi campioni ridotti a `samples` (il
-    default di Blender e' piu' alto di quanto serva, e il render costa)."""
+    default di Blender e' piu' alto di quanto serva, e il render costa), sulla
+    GPU. Il tipo di GPU sta nelle preferenze di Blender, non nel .blend: se
+    non ne e' scelto nessuno (Blender appena installato, o lanciato con
+    --factory-startup) si prende il primo di GPU_BACKENDS che c'e', con le sue
+    schede. Senza GPU Cycles rende sulla CPU, come prima."""
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = samples
+    scene.cycles.device = 'GPU'
+    prefs = bpy.context.preferences.addons['cycles'].preferences
+    if prefs.compute_device_type == 'NONE':
+        for backend in GPU_BACKENDS:
+            try:
+                prefs.compute_device_type = backend
+            except TypeError:                # questo Blender non lo conosce
+                continue
+            prefs.get_devices()
+            gpus = [d for d in prefs.devices if d.type == backend]
+            if gpus:
+                for d in prefs.devices:
+                    d.use = d.type == backend
+                break
+        else:
+            prefs.compute_device_type = 'NONE'
 
 
 def setup_glare(kit, scene, threshold=1.0, strength=1.0, size=0.5):
@@ -675,68 +698,6 @@ def setup_aov_glow(kit, scene, aov, strength=1.0, size=0.5, soften=0.0, soften_w
     return ng
 
 
-HIGHLIGHT_KNEE = 0.8              # lineare: circa sRGB 231
-
-
-def add_highlight_rolloff(kit, scene, knee=HIGHLIGHT_KNEE):
-    """Le luci alte compresse, con la vista 'Standard': dove il canale piu'
-    forte di un pixel supera `knee` (lineare), il pixel si scala perche' quel
-    canale salga piano verso 1 senza arrivarci (knee + (1 - knee)(1 - e^-x));
-    sotto `knee` non cambia niente, e la tinta resta quella (i tre canali si
-    scalano insieme). Serve alle facce chiare girate verso il sole, che con
-    l'esposizione tarata sul pavimento passano il bianco e bruciano.
-
-    Si aggancia in fondo al compositor della scena, se c'e' (setup_glare,
-    setup_aov_glow: vanno chiamati prima, perche' lo sostituiscono), o ne fa
-    uno: Render Layers -> compressione -> uscita."""
-    if not hasattr(scene, "compositing_node_group"):
-        raise RuntimeError("add_highlight_rolloff richiede Blender 5.x (scene.compositing_node_group)")
-    ng = scene.compositing_node_group
-    if ng is None:
-        name = kit.name("compositor")
-        ng = bpy.data.node_groups.get(name) or bpy.data.node_groups.new(name, 'CompositorNodeTree')
-        ng.nodes.clear()
-        ng.interface.clear()
-        ng.interface.new_socket("Image", in_out='OUTPUT', socket_type='NodeSocketColor')
-        layers = ng.nodes.new("CompositorNodeRLayers")
-        out = ng.nodes.new("NodeGroupOutput")
-        ng.links.new(layers.outputs["Image"], out.inputs[0])
-        scene.compositing_node_group = ng
-        scene.render.use_compositing = True
-    out = next(n for n in ng.nodes if n.type == 'GROUP_OUTPUT')
-    link = out.inputs[0].links[0]
-    source = link.from_socket
-    ng.links.remove(link)
-
-    def math(op, a, b=None):
-        node = ng.nodes.new("ShaderNodeMath")
-        node.operation = op
-        for socket, value in zip(node.inputs, (a, b)):
-            if value is None:
-                continue
-            if isinstance(value, (int, float)):
-                socket.default_value = value
-            else:
-                ng.links.new(value, socket)
-        return node.outputs[0]
-
-    sep = ng.nodes.new("CompositorNodeSeparateColor")
-    ng.links.new(source, sep.inputs["Image"])
-    r, g, b = sep.outputs["Red"], sep.outputs["Green"], sep.outputs["Blue"]
-    peak = math('MAXIMUM', math('MAXIMUM', r, g), b)
-    over = math('MAXIMUM', math('SUBTRACT', peak, knee), 0.0)
-    tail = math('MULTIPLY', math('SUBTRACT', 1.0, math('EXPONENT', math('MULTIPLY', over, -1.0 / (1.0 - knee)))),
-                1.0 - knee)
-    squeezed = math('ADD', math('MINIMUM', peak, knee), tail)
-    factor = math('DIVIDE', squeezed, math('MAXIMUM', peak, 1e-6))
-    comb = ng.nodes.new("CompositorNodeCombineColor")
-    for channel, name in ((r, "Red"), (g, "Green"), (b, "Blue")):
-        ng.links.new(math('MULTIPLY', channel, factor), comb.inputs[name])
-    ng.links.new(sep.outputs["Alpha"], comb.inputs["Alpha"])
-    ng.links.new(comb.outputs["Image"], out.inputs[0])
-    return ng
-
-
 # =============================================================================
 # LUCE E MONDO
 # =============================================================================
@@ -788,14 +749,16 @@ def sky_rotation(toward_sun):
     return math.atan2(toward_sun[0], toward_sun[1])
 
 
-def setup_sky_world(kit, sun_elevation, sun_rotation, strength, sun_size=None):
+def setup_sky_world(kit, sun_elevation, sun_rotation, strength, sun_size=None, sun_intensity=1.0):
     """Il mondo come cielo fisico (Sky Texture, il modello di default), con il
     sole all'elevazione e alla rotazione date (radianti; si veda sky_rotation).
     Il cielo illumina la scena e, dove non c'e' altro davanti, si vede.
 
     `strength` scala tutto: il cielo di Blender e' in unita' fisiche, e con
     strength 1 e la vista 'Standard' una superficie al sole e' molto piu'
-    chiara di 1, quindi va tarata guardando i render."""
+    chiara di 1, quindi va tarata guardando i render. `sun_intensity` scala
+    solo il disco del sole, non il cielo: abbassandolo le facce girate verso
+    il sole non passano il bianco (draft6)."""
     world = bpy.data.worlds.get(kit.name("world")) or bpy.data.worlds.new(kit.name("world"))
     if world.node_tree is None:      # fino a 4.x; da 5.0 i nodi ci sono sempre
         world.use_nodes = True
@@ -807,6 +770,7 @@ def setup_sky_world(kit, sun_elevation, sun_rotation, strength, sun_size=None):
     sky.sun_rotation = sun_rotation
     if sun_size is not None:
         sky.sun_size = sun_size
+    sky.sun_intensity = sun_intensity
     bg = nodes.new("ShaderNodeBackground")
     bg.inputs["Strength"].default_value = strength
     links.new(sky.outputs["Color"], bg.inputs["Color"])

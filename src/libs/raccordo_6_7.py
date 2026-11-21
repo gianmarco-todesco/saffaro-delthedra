@@ -329,12 +329,10 @@ def _hole(wall):
 # IL RACCORDO
 # =============================================================================
 
-def apply(assets_dir, data_file=DATA_FILE, highlight_rolloff=False, background_corners=None,
-          finale_floor_srgb=None):
+def apply(assets_dir, data_file=DATA_FILE, background_corners=None, finale_floor_srgb=None):
     """Il raccordo. `data_file` e' la fine della scena 6, relativa ad
-    assets_dir (draft6 usa la sua); con `highlight_rolloff` le luci alte si
-    comprimono nel compositor dopo il bagliore, come nelle scene di draft6
-    (m_scene.add_highlight_rolloff).
+    assets_dir (draft6 usa la sua): ne vengono anche il pavimento e il sole,
+    intensita' del disco compresa.
 
     Per il pavimento chiaro di draft6: `background_corners` (sRGB, come
     BACKGROUND_CORNERS) sostituisce il fondo sfumato della scena 6, che si vede
@@ -554,7 +552,8 @@ def apply(assets_dir, data_file=DATA_FILE, highlight_rolloff=False, background_c
     # --- il mondo della scena 6 ---
     sun = Rb @ np.array(d6["toward_sun"])
     m_scene.setup_sky_world(kit, math.asin(sun[2]), m_scene.sky_rotation(sun), d6["sky_strength"],
-                            sun_size=math.radians(d6["sun_size_deg"]))
+                            sun_size=math.radians(d6["sun_size_deg"]),
+                            sun_intensity=d6.get("sun_intensity", 1.0))
     fl = d6["floor"]
     floor = m_scene.build_floor(kit, d6["colors"]["floor"], fl["roughness"], fl["specular"], FLOOR_SIZE)
     z6 = c7[2] + k * (fl["z"] - c6[2])         # la quota della scena 6...
@@ -587,8 +586,6 @@ def apply(assets_dir, data_file=DATA_FILE, highlight_rolloff=False, background_c
     gl = d6["glare"]
     if hasattr(scene, "compositing_node_group"):
         m_scene.setup_glare(kit, scene, gl["threshold"], gl["strength"], gl["size"])
-        if highlight_rolloff:
-            m_scene.add_highlight_rolloff(kit, scene)
     else:
         # Leo lavora con un Blender precedente al 5: li' il compositor ha
         # un'altra API. Il bagliore serve solo ai lati accesi, che qui non ci sono

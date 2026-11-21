@@ -1,12 +1,11 @@
 """
 draft6/scene-4.py -- draft5/scene-4 col pavimento di draft6 (FLOOR_SRGB).
 
-Cambio del 2026-11-21, per tutte le scene di draft6: le luci alte compresse
-nel compositor (m_scene.add_highlight_rolloff). Una faccia girata verso il
-sole riceve circa il doppio della luce del pavimento, e i pastelli chiari
-passavano il bianco e bruciavano. Sotto la soglia (sRGB 231 circa) non cambia
-niente; la vista resta 'Standard' ('Khronos PBR Neutral', provata, cambiava
-anche i toni scuri: il fondo e il quadro della scena 1).
+Cambio del 2026-11-21, per tutte le scene di draft6: il pavimento e
+l'intensita' del sole vengono da draft6_world (si veda li'). Il sole e'
+piu' debole, perche' le facce chiare girate verso di lui non passino il
+bianco, e il materiale del pavimento e' piu' chiaro, perche' nell'immagine
+resti com'era. Cycles rende sulla GPU (m_scene.use_cycles).
 
 Cambio del 2026-11-21: il pavimento chiaro delle scene 2 e 3 di draft6, e
 quindi scritte e frecce scure (OVERLAY_SRGB): bianche non si leggevano piu'.
@@ -103,8 +102,8 @@ if _LIBS not in sys.path:
     sys.path.insert(0, _LIBS)
 
 # questo serve nel caso che tu faccia modifiche ai moduli senza interrompere la sessione di Blender
-import bl_utils, bl_anim, m_scene, deltahedra
-for _mod in (bl_utils, bl_anim, m_scene, deltahedra):
+import bl_utils, bl_anim, m_scene, deltahedra, draft6_world
+for _mod in (bl_utils, bl_anim, m_scene, deltahedra, draft6_world):
     importlib.reload(_mod)
 
 from mathutils import Vector, Quaternion, Euler
@@ -206,7 +205,7 @@ ROWS      = [3, 4, 5, 6, 7]
 GAP       = 0.8
 ROW_GAP   = 0.6
 CLEARANCE = 0.3
-FLOOR_SRGB      = (125, 132, 150)   # era (30, 38, 56), come draft6/scene-2 e scene-3
+FLOOR_SRGB      = draft6_world.FLOOR_SRGB   # (si veda in testa)
 OVERLAY_SRGB    = (34, 40, 56)      # scritte e frecce: scure (erano bianche, sul pavimento scuro)
 FLOOR_ROUGHNESS = 0.85
 FLOOR_SPECULAR  = 0.05
@@ -298,7 +297,8 @@ def build_floor_and_sky(models, rot):
     light = rot.to_matrix() @ Vector(LIGHT_IN_CAMERA)
     m_scene.setup_sky_world(KIT, math.radians(SKY_SUN_ELEVATION),
                             m_scene.sky_rotation(-light), SKY_STRENGTH,
-                            sun_size=math.radians(SUN_SIZE_DEG))
+                            sun_size=math.radians(SUN_SIZE_DEG),
+                            sun_intensity=draft6_world.SUN_INTENSITY)
     m_scene.build_floor(KIT, FLOOR_SRGB, FLOOR_ROUGHNESS, FLOOR_SPECULAR, FLOOR_SIZE,
                         y=sum(m.location[1] for m in models) / len(models))
 
@@ -651,7 +651,6 @@ def build():
     scene.render.resolution_x, scene.render.resolution_y = RESOLUTION
     scene.frame_start, scene.frame_end = FRAME_START, FRAME_END
     scene.view_settings.view_transform = 'Standard'
-    m_scene.add_highlight_rolloff(KIT, scene)            # le luci alte (si veda in testa)
     scene.view_settings.look = 'None'
     m_scene.use_cycles(scene)
     scene.cycles.transparent_max_bounces = 32       # la dissolvenza finale

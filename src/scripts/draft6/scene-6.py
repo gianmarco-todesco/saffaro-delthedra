@@ -5,8 +5,8 @@ Cambi del 2026-11-21:
 * il pavimento chiaro delle scene 2-5 (FLOOR_SRGB) e il sole a 30 gradi
   (SKY_SUN_ELEVATION; era 15), dalla stessa parte rispetto alla camera
   (LIGHT_IN_CAMERA, come nelle scene 4 e 5);
-* le luci alte compresse nel compositor, dopo il bagliore
-  (m_scene.add_highlight_rolloff), come nelle altre scene di draft6;
+* il pavimento e l'intensita' del sole da draft6_world, come nelle altre
+  scene di draft6 (si veda li'); Cycles sulla GPU;
 * accanto al settore fra i due assi, il valore dell'angolo (ANGLE_LABEL_*).
 
 Il resto e' draft5/scene-6, cioe' v4/scene-6:
@@ -266,8 +266,8 @@ if _LIBS not in sys.path:
 
 # questo serve nel caso che tu faccia modifiche ai moduli senza interrompere la sessione di Blender
 import geometry, bl_utils, extended_face
-import bl_anim, m_scene
-for _mod in (geometry, bl_utils, extended_face, bl_anim, m_scene):
+import bl_anim, m_scene, draft6_world
+for _mod in (geometry, bl_utils, extended_face, bl_anim, m_scene, draft6_world):
     importlib.reload(_mod)
 
 from geometry import Vector, MeshData
@@ -348,7 +348,7 @@ BACKGROUND_DEPTH = 300.0         # di quanto il fondo sta davanti alla camera: l
 # Orizzontale, FLOOR_BELOW sotto il centro del poliedro (M ha circonraggio
 # 2.27, e le facce staccate arrivano a 2.7). Le facce non fanno ombra
 # (CAST_SHADOWS), come nelle altre scene.
-FLOOR_SRGB      = (125, 132, 150)   # era (30, 38, 56), come draft6/scene-2 - scene-5
+FLOOR_SRGB      = draft6_world.FLOOR_SRGB   # (si veda in testa)
 FLOOR_ROUGHNESS = 0.85
 FLOOR_SPECULAR  = 0.05
 FLOOR_SIZE      = 400.0
@@ -2237,14 +2237,14 @@ def build():
         toward_sun = -light_direction()
         m_scene.setup_sky_world(KIT, math.radians(SKY_SUN_ELEVATION),
                                 m_scene.sky_rotation(toward_sun), SKY_STRENGTH,
-                                sun_size=math.radians(SUN_SIZE_DEG))
+                                sun_size=math.radians(SUN_SIZE_DEG),
+                            sun_intensity=draft6_world.SUN_INTENSITY)
     elif WORLD == 'FLAT':
         m_scene.setup_world(KIT, m_scene.mean_srgb(BACKGROUND_CORNERS_SRGB.values()), AMBIENT)
         m_scene.build_light(KIT, light_direction(), LIGHT_STRENGTH)
     else:
         raise ValueError(f"WORLD dev'essere 'SKY' o 'FLAT', non {WORLD!r}")
     m_scene.setup_glare(KIT, scene, GLARE_THRESHOLD, GLARE_STRENGTH, GLARE_SIZE)
-    m_scene.add_highlight_rolloff(KIT, scene)            # dopo il bagliore: si aggancia in fondo
 
     mesh = _make_mesh(MESH_NAME, fan_shape(*fan_params_at(FRAME_START)), [face_material()])
     wire_smooth, wire_material = wire_face_attributes()

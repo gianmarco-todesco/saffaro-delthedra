@@ -1,12 +1,11 @@
 """
 draft6/scene-1.py -- draft5/scene-1.py col sole di draft6/scene-2.
 
-Cambio del 2026-11-21, per tutte le scene di draft6: le luci alte compresse
-nel compositor (m_scene.add_highlight_rolloff). Una faccia girata verso il
-sole riceve circa il doppio della luce del pavimento, e i pastelli chiari
-passavano il bianco e bruciavano. Sotto la soglia (sRGB 231 circa) non cambia
-niente; la vista resta 'Standard' ('Khronos PBR Neutral', provata, cambiava
-anche i toni scuri: il fondo e il quadro della scena 1).
+Cambio del 2026-11-21, per tutte le scene di draft6: il pavimento e
+l'intensita' del sole vengono da draft6_world (si veda li'). Il sole e'
+piu' debole, perche' le facce chiare girate verso di lui non passino il
+bianco, e il materiale del pavimento e' piu' chiaro, perche' nell'immagine
+resti com'era. Cycles rende sulla GPU (m_scene.use_cycles).
 
 Cambio del 2026-11-21: il sole del cielo (altezza, direzione e disco) e'
 quello del mondo di draft6/scene-2 (SKY_SUN_*, SUN_SIZE_DEG), invece di
@@ -181,8 +180,8 @@ if _LIBS not in sys.path:
     sys.path.insert(0, _LIBS)
 
 # questo serve nel caso che tu faccia modifiche ai moduli senza interrompere la sessione di Blender
-import geometry, bl_utils, extended_face, pieces, bl_anim, m_scene, story, deltahedra
-for _mod in (geometry, bl_utils, extended_face, pieces, bl_anim, m_scene, story, deltahedra):
+import geometry, bl_utils, extended_face, pieces, bl_anim, m_scene, story, deltahedra, draft6_world
+for _mod in (geometry, bl_utils, extended_face, pieces, bl_anim, m_scene, story, deltahedra, draft6_world):
     importlib.reload(_mod)
 
 from mathutils import Vector, Matrix
@@ -738,8 +737,8 @@ def build():
     sky.sun_elevation = math.radians(SKY_SUN_ELEVATION_DEG)
     sky.sun_rotation = math.radians(SKY_SUN_ROTATION_DEG)
     sky.sun_size = math.radians(SUN_SIZE_DEG)
+    sky.sun_intensity = draft6_world.SUN_INTENSITY
     m_scene.setup_aov_glow(KIT, scene, GLOW_AOV, GLARE_STRENGTH, GLARE_SIZE, GLOW_SOFTEN, GLOW_SOFTEN_WEIGHT)
-    m_scene.add_highlight_rolloff(KIT, scene)            # dopo il bagliore: si aggancia in fondo
 
     # --- la camera e' ferma (eye1); e' il quadro che arretra ---
     if PAINT_TILT is None:
