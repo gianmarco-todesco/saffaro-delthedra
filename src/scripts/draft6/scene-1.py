@@ -8,6 +8,14 @@ stretto). La scena 2 li stampa quando la si costruisce: se cambiano li', vanno
 ricopiati qui. La luce del quadro (story.LIGHT_DIRECTION, che decide i colori
 delle facce dipinte) non cambia.
 
+Cambio del 2026-11-21, i tempi della seconda meta' (la scaletta di draft5,
+qui sotto, vale fino a 23:22):
+  23:23       compaiono gli spigoli dell'icosaedro (in un secondo)
+  27:00       M e gli spigoli svaniscono, crescono le 20 facce (in un secondo)
+  30:00       le facce svaniscono e M ricompare (in un secondo)
+  32:00       i 240 triangoli cominciano a staccarsi; l'ultimo arriva a 37:00
+  37:21       fine
+
 draft5/scene-1.py -- M esce dal quadro, l'icosaedro e le sue 20 facce attorno a
 M, e i 240 triangoli di M che migrano uno dopo l'altro nella griglia. Parte da
 v4/scene-1; cambiano il movimento del quadro, i tempi e il bagliore.
@@ -206,12 +214,12 @@ SPIN_SECONDS_PER_TURN = 20.0
 PAINT_FADE    = (EXIT_END, EXIT_END + 1.5)   # il quadro svanisce
 GROW          = (tc(16, 20), tc(23, 22))     # M cresce, molto lentamente (ease-in/ease-out)...
 GROW_FACTOR   = 1.25                         # ... fino a tante volte (1 = non cresce)
-SKELETON_IN   = (tc(24, 2), tc(25, 2))       # gli spigoli dell'icosaedro compaiono
-FACES_IN      = (tc(27, 18), tc(28, 18))     # M e gli spigoli svaniscono, le facce crescono
-FACES_OUT     = (tc(30, 23), tc(31, 23))     # le facce svaniscono, M ricompare
-MIGRATE       = (tc(35, 3), tc(39, 15))      # i triangoli migrano: l'ultimo arriva quando la voce finisce
+SKELETON_IN   = (tc(23, 23), tc(24, 23))     # gli spigoli dell'icosaedro compaiono (draft5: 24:02)
+FACES_IN      = (tc(27, 0), tc(28, 0))       # M e gli spigoli svaniscono, le facce crescono (27:18)
+FACES_OUT     = (tc(30, 0), tc(31, 0))       # le facce svaniscono, M ricompare (30:23)
+MIGRATE       = (tc(32, 0), tc(37, 0))       # i triangoli migrano: il primo parte, l'ultimo arriva (35:03 - 39:15)
 FLY_SECONDS   = 1.2              # quanto dura il volo di un triangolo
-END           = tc(39, 15)                   # un secondo dopo la fine della voce
+END           = tc(37, 21)                   # (39:15)
 
 # --- il movimento del quadro (si veda PaintingPath) ---
 PAINT_TILT    = None             # gradi: di quanto gira il quadro sull'arco; None = il minimo
@@ -228,13 +236,13 @@ GLOW_AOV        = "glow"         # il passaggio da cui il compositor fa il bagli
 GLOW_GAIN       = 100.0          # quanto la linea scrive nel passaggio (v4: 14)
 GLARE_STRENGTH  = 2.0            # il bloom largo (v4: 0.4)
 GLARE_SIZE      = 0.8
+GLOW_SOFTEN     = 3.0            # pixel: l'alone stretto attorno alla linea (v4: 8).
+GLOW_SOFTEN_WEIGHT = 0.3         # ... e quanto conta (v4: 0.2)
 
 # il sole del cielo: quello di draft6/scene-2 (si veda in testa)
 SKY_SUN_ELEVATION_DEG = 27.179053
 SKY_SUN_ROTATION_DEG  = -103.215294
 SUN_SIZE_DEG          = 8.0
-GLOW_SOFTEN     = 3.0            # pixel: l'alone stretto attorno alla linea (v4: 8).
-GLOW_SOFTEN_WEIGHT = 0.3         # ... e quanto conta (v4: 0.2)
 
 # --- l'icosaedro (in unita' di M) ---
 SKELETON_HUE      = 100.0        # gli spigoli: giallo pastello
