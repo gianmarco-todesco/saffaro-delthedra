@@ -675,6 +675,68 @@ def setup_aov_glow(kit, scene, aov, strength=1.0, size=0.5, soften=0.0, soften_w
     return ng
 
 
+HIGHLIGHT_KNEE = 0.8              # lineare: circa sRGB 231
+
+
+def add_highlight_rolloff(kit, scene, knee=HIGHLIGHT_KNEE):
+    """Le luci alte compresse, con la vista 'Standard': dove il canale piu'
+    forte di un pixel supera `knee` (lineare), il pixel si scala perche' quel
+    canale salga piano verso 1 senza arrivarci (knee + (1 - knee)(1 - e^-x));
+    sotto `knee` non cambia niente, e la tinta resta quella (i tre canali si
+    scalano insieme). Serve alle facce chiare girate verso il sole, che con
+    l'esposizione tarata sul pavimento passano il bianco e bruciano.
+
+    Si aggancia in fondo al compositor della scena, se c'e' (setup_glare,
+    setup_aov_glow: vanno chiamati prima, perche' lo sostituiscono), o ne fa
+    uno: Render Layers -> compressione -> uscita."""
+    if not hasattr(scene, "compositing_node_group"):
+        raise RuntimeError("add_highlight_rolloff richiede Blender 5.x (scene.compositing_node_group)")
+    ng = scene.compositing_node_group
+    if ng is None:
+        name = kit.name("compositor")
+        ng = bpy.data.node_groups.get(name) or bpy.data.node_groups.new(name, 'CompositorNodeTree')
+        ng.nodes.clear()
+        ng.interface.clear()
+        ng.interface.new_socket("Image", in_out='OUTPUT', socket_type='NodeSocketColor')
+        layers = ng.nodes.new("CompositorNodeRLayers")
+        out = ng.nodes.new("NodeGroupOutput")
+        ng.links.new(layers.outputs["Image"], out.inputs[0])
+        scene.compositing_node_group = ng
+        scene.render.use_compositing = True
+    out = next(n for n in ng.nodes if n.type == 'GROUP_OUTPUT')
+    link = out.inputs[0].links[0]
+    source = link.from_socket
+    ng.links.remove(link)
+
+    def math(op, a, b=None):
+        node = ng.nodes.new("ShaderNodeMath")
+        node.operation = op
+        for socket, value in zip(node.inputs, (a, b)):
+            if value is None:
+                continue
+            if isinstance(value, (int, float)):
+                socket.default_value = value
+            else:
+                ng.links.new(value, socket)
+        return node.outputs[0]
+
+    sep = ng.nodes.new("CompositorNodeSeparateColor")
+    ng.links.new(source, sep.inputs["Image"])
+    r, g, b = sep.outputs["Red"], sep.outputs["Green"], sep.outputs["Blue"]
+    peak = math('MAXIMUM', math('MAXIMUM', r, g), b)
+    over = math('MAXIMUM', math('SUBTRACT', peak, knee), 0.0)
+    tail = math('MULTIPLY', math('SUBTRACT', 1.0, math('EXPONENT', math('MULTIPLY', over, -1.0 / (1.0 - knee)))),
+                1.0 - knee)
+    squeezed = math('ADD', math('MINIMUM', peak, knee), tail)
+    factor = math('DIVIDE', squeezed, math('MAXIMUM', peak, 1e-6))
+    comb = ng.nodes.new("CompositorNodeCombineColor")
+    for channel, name in ((r, "Red"), (g, "Green"), (b, "Blue")):
+        ng.links.new(math('MULTIPLY', channel, factor), comb.inputs[name])
+    ng.links.new(sep.outputs["Alpha"], comb.inputs["Alpha"])
+    ng.links.new(comb.outputs["Image"], out.inputs[0])
+    return ng
+
+
 # =============================================================================
 # LUCE E MONDO
 # =============================================================================

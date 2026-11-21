@@ -1,6 +1,13 @@
 """
 draft6/scene-2.py -- draft5/scene-2 col pavimento chiaro.
 
+Cambio del 2026-11-21, per tutte le scene di draft6: le luci alte compresse
+nel compositor (m_scene.add_highlight_rolloff). Una faccia girata verso il
+sole riceve circa il doppio della luce del pavimento, e i pastelli chiari
+passavano il bianco e bruciavano. Sotto la soglia (sRGB 231 circa) non cambia
+niente; la vista resta 'Standard' ('Khronos PBR Neutral', provata, cambiava
+anche i toni scuri: il fondo e il quadro della scena 1).
+
 Cambio del 2026-11-21: nel montaggio di draft-5 il pavimento scuro
 (sRGB 30, 38, 56) fa bande ben visibili (a 00:54 del filmato). Nel render
 non ci sono, il dither di Blender le copre; ma il pavimento scuro occupa
@@ -614,6 +621,7 @@ def build():
     scene.render.resolution_x, scene.render.resolution_y = RESOLUTION
     scene.frame_start, scene.frame_end = FRAME_START, FRAME_END
     scene.view_settings.view_transform = 'Standard'
+    m_scene.add_highlight_rolloff(KIT, scene)            # le luci alte (si veda in testa)
     scene.view_settings.look = 'None'
     m_scene.use_cycles(scene)
     scene.cycles.transparent_max_bounces = 32

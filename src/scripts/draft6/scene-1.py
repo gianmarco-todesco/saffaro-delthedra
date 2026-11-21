@@ -1,6 +1,13 @@
 """
 draft6/scene-1.py -- draft5/scene-1.py col sole di draft6/scene-2.
 
+Cambio del 2026-11-21, per tutte le scene di draft6: le luci alte compresse
+nel compositor (m_scene.add_highlight_rolloff). Una faccia girata verso il
+sole riceve circa il doppio della luce del pavimento, e i pastelli chiari
+passavano il bianco e bruciavano. Sotto la soglia (sRGB 231 circa) non cambia
+niente; la vista resta 'Standard' ('Khronos PBR Neutral', provata, cambiava
+anche i toni scuri: il fondo e il quadro della scena 1).
+
 Cambio del 2026-11-21: il sole del cielo (altezza, direzione e disco) e'
 quello del mondo di draft6/scene-2 (SKY_SUN_*, SUN_SIZE_DEG), invece di
 quello di story (15 gradi, nella direzione della luce del quadro, disco
@@ -732,6 +739,7 @@ def build():
     sky.sun_rotation = math.radians(SKY_SUN_ROTATION_DEG)
     sky.sun_size = math.radians(SUN_SIZE_DEG)
     m_scene.setup_aov_glow(KIT, scene, GLOW_AOV, GLARE_STRENGTH, GLARE_SIZE, GLOW_SOFTEN, GLOW_SOFTEN_WEIGHT)
+    m_scene.add_highlight_rolloff(KIT, scene)            # dopo il bagliore: si aggancia in fondo
 
     # --- la camera e' ferma (eye1); e' il quadro che arretra ---
     if PAINT_TILT is None:
