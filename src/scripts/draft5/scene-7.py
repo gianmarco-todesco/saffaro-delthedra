@@ -1530,3 +1530,25 @@ print("Importazione completata!")
 
 
 scene.frame_set(1)
+
+
+# ==========================================
+# RACCORDO CON LA SCENA 6 (Gian Marco, 2026-11-19)
+# ==========================================
+# Il mondo della scena 6 (pavimento, cielo, fondo, Cycles), M col suo
+# materiale e i suoi spigoli, e nei primi 2 secondi il passaggio dalla
+# camera e dalla posa di M della fine della scena 6 a quelle di questo
+# script. Tutto in src/libs/raccordo_6_7.py: questa parte va lasciata in
+# fondo, dopo che la scena e' costruita.
+
+import sys
+import importlib
+
+_LIBS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(_script_path()))), "libs")
+if _LIBS not in sys.path:
+    sys.path.insert(0, _LIBS)
+import bl_anim, m_scene, raccordo_6_7
+for _mod in (bl_anim, m_scene, raccordo_6_7):
+    importlib.reload(_mod)
+
+raccordo_6_7.apply(asset_path)
