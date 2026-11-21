@@ -869,6 +869,8 @@ def build():
     hi = max(float(h[:, 0].max()) for h in hulls.values())
     if lo < -half_w or hi > half_w:
         raise RuntimeError(f"gli otto escono dall'inquadratura: da {lo / half_w:+.2f} a {hi / half_w:+.2f}")
+    print(f"[scene-2 draft6] il sole: altezza {math.degrees(math.asin(sun[2])):.6f} gradi, rotazione "
+          f"{math.degrees(m_scene.sky_rotation(sun)):.6f}, disco {SUN_SIZE_DEG} (draft6/scene-1 li copia)")
     print(f"[scene-2 draft6] gli otto di raggio {r:.3f}; pavimento a z = {floor_z:.2f}; nell'immagine "
           f"vanno da {lo / half_w:+.2f} a {hi / half_w:+.2f} (i bordi sono -1 e +1)")
 
