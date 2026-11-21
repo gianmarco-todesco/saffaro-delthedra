@@ -9,7 +9,9 @@ niente; la vista resta 'Standard' ('Khronos PBR Neutral', provata, cambiava
 anche i toni scuri: il fondo e il quadro della scena 1).
 
 Cambio del 2026-11-21: il pavimento chiaro delle scene 2-4 di draft6. Camera,
-focale e sole erano gia' quelli della scena 4.
+focale e sole erano gia' quelli della scena 4. La luce calda si spegne in
+CLEAR, con il libro e i deltaedri: sul pavimento chiaro la sua macchia restava
+nell'ultimo fotogramma.
 
 Il resto e' draft5/scene-5, cioe' v4/scene-5 coi cambi di draft5:
 
@@ -683,7 +685,10 @@ def build():
     q = final - ahead_h * (WARM_AHEAD * H)
     q[2] = floor_z + WARM_HEIGHT * H
     lamp.location = tuple(q)
-    bl_anim.key_value(light, "energy", [(frame_of(WARM_ON[0]), 0.0), (frame_of(WARM_ON[1]), WARM_POWER)])
+    # si spegne mentre la scena si ripulisce: col pavimento chiaro la sua macchia
+    # restava nell'ultimo fotogramma, e il raccordo con la scena 6 saltava
+    bl_anim.key_value(light, "energy", [(frame_of(WARM_ON[0]), 0.0), (frame_of(WARM_ON[1]), WARM_POWER),
+                                        (frame_of(CLEAR[0]), WARM_POWER), (frame_of(CLEAR[1]), 0.0)])
 
     # --- la camera: avanza alla fine, e si alza un poco quanto basta perche'
     # la cima del libro resti dentro BOOK_TOP_FILL della meta' altezza: aperto
