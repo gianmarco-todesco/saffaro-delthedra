@@ -1,6 +1,20 @@
 """
 draft6/scene-2.py -- draft5/scene-2 col pavimento chiaro.
 
+Cambio del 2026-11-22, i tempi (la scaletta qui sotto e' ancora quella di
+draft5; questi la correggono):
+* il pavimento non sale piu' dal basso: compare gia' al suo posto, in
+  dissolvenza da 10:05 a 11:00 (FLOOR_FADE). Comparendo di colpo, la luce
+  che rimanda schiariva all'improvviso la parte bassa di M e
+  dell'icosaedro; in dissolvenza la schiarisce piano;
+* il tetraedro compare di colpo: da 12:11 a 13:11 (TETRA_IN, ease out), e
+  da 12:11 M e l'icosaedro si allontanano a velocita' costante (SPLIT,
+  senza ease in): a 13:11 sono ancora in parte nell'immagine, ne escono
+  subito dopo;
+* l'ottaedro entra a 17:10, l'icosaedro a 18:16 (SLIDE_IN);
+* gli otto cominciano a sparire a 35:00, come prima (SHRINK_OUT), e la
+  scena finisce a 36:06 (END_AT).
+
 Cambio del 2026-11-21, per tutte le scene di draft6: il pavimento e
 l'intensita' del sole vengono da draft6_world (si veda li'). Il sole e'
 piu' debole, perche' le facce chiare girate verso di lui non passino il
@@ -226,18 +240,17 @@ VANISH_SECONDS  = 0.6            # quanto ci mette un triangolo a rimpicciolirsi
 PAIR_GROW       = 2.5            # icosaedro e M crescono in tanto (ease out)...
 PAIR_DONE       = {"ico": tc(5, 22), "M": tc(6, 18)}   # ... e sono interi quando la voce li nomina
 PAIR_IN         = {k: t - PAIR_GROW for k, t in PAIR_DONE.items()}
-SPLIT           = (tc(12, 2), tc(14, 2))     # M e l'icosaedro escono di lato (ease-in)
-TETRA_IN        = (tc(12, 16), tc(13, 16))   # il tetraedro cresce, al centro: da "tetraedro" (12,64 s)
-FLOOR_IN        = (tc(8, 18), tc(11, 18))    # il bordo del pavimento sale per tutta l'immagine...
-FLOOR_SETTLE    = (tc(11, 18), tc(12, 12))   # ... poi il pavimento si ferma, prima del tetraedro
-SLIDE_IN        = {"octa": tc(17, 21), "ico_ring": tc(18, 20)}   # entrano scivolando sul pavimento
+SPLIT           = (tc(12, 11), tc(13, 23))   # M e l'icosaedro escono di lato, a velocita' costante
+TETRA_IN        = (tc(12, 11), tc(13, 11))   # intanto il tetraedro cresce, al centro (ease out)
+FLOOR_FADE      = (tc(10, 5), tc(11, 0))     # il pavimento compare, gia' al suo posto
+SLIDE_IN        = {"octa": tc(17, 10), "ico_ring": tc(18, 16)}   # entrano scivolando sul pavimento
 SLIDE_SECONDS   = 1.8
 TETRA_MOVE      = (SLIDE_IN["octa"], SLIDE_IN["octa"] + 2.8)   # intanto il tetraedro va al suo posto
 FIVE_IN         = tc(28, 21)     # crescono gli altri cinque...
 FIVE_GAP        = 0.25           # ... uno dopo l'altro, prima le bipiramidi a sinistra...
 GROW_SECONDS    = 0.6            # ... ognuno in tanto
-END_AT          = tc(36, 21)
-SHRINK_OUT      = (END_AT - 0.5, END_AT)   # nell'ultimo mezzo secondo spariscono tutti...
+END_AT          = tc(36, 6)
+SHRINK_OUT      = (tc(35, 0), tc(35, 12))  # in mezzo secondo spariscono tutti...
 SHRINK_SECONDS  = 0.25           # ... rimpicciolendo ognuno in tanto, scaglionati da sinistra a destra
 SPIN_SECONDS_PER_TURN = 20.0     # ognuno su se stesso
 
@@ -302,7 +315,6 @@ FLOOR_ROUGHNESS = 0.85
 FLOOR_SPECULAR  = 0.05
 FLOOR_SIZE      = 400.0
 FLOOR_BELOW     = 2.2            # il pavimento sta tanto sotto il centro di M
-FLOOR_RISE_MARGIN = 2.0          # il bordo lontano parte tanto sotto l'inquadratura, e arriva tanto sopra
 SUN_SIZE_DEG    = 8.0
 HOVER           = 0.12           # gli otto stanno sospesi: il punto piu' basso tanto sopra il pavimento (in raggi)
 BACKGROUND_DEPTH = 300.0
@@ -700,7 +712,7 @@ def build():
         for f in frames:
             t = time_of(f)
             s = pair_scale(key, t)
-            out = ease_in(ramp(t, *SPLIT))
+            out = ramp(t, *SPLIT)
             c = m_end + b1.r * (sign * (x_pair + (x_out - x_pair) * out))
             locs.append((f, tuple(c)))
             scales.append((f, (PAIR_RADIUS * s,) * 3))
@@ -724,33 +736,15 @@ def build():
                           interpolation='LINEAR')
         bl_anim.key_visibility(obj, [(FRAME_START, False), (f0, True), (frame_of(SPLIT[1]) + 1, False)])
 
-    # --- il pavimento: sale da sotto, lungo l'alto dell'immagine ---
-    floor = m_scene.build_floor(KIT, FLOOR_SRGB, FLOOR_ROUGHNESS, FLOOR_SPECULAR, FLOOR_SIZE)
+    # --- il pavimento: al suo posto, in dissolvenza ---
+    floor = m_scene.build_floor(KIT, FLOOR_SRGB, FLOOR_ROUGHNESS, FLOOR_SPECULAR, FLOOR_SIZE, fading=True)
     floor.parent = frame
-    home_floor = np.array([target2[0], target2[1], floor_z])
-    # di quanto abbassarlo (lungo l'alto dell'immagine) perche' il bordo
-    # lontano stia sotto l'inquadratura (rise), e di quanto perche' stia sopra
-    # (rise_top): v u - o = depth tan_v nell'immagine e' il bordo in alto
-    tan_v = rig.frame_width(lens, 1.0) / rig.aspect / 2.0
-    half = FLOOR_SIZE / 2.0
-    rise, rise_top = 0.0, 0.0
-    for cx, cy in ((-half, -half), (half, -half), (half, half), (-half, half)):
-        v = home_floor + np.array([cx, cy, 0.0]) - eye2
-        depth = v @ b2.f
-        if depth > 0.0:
-            rise = max(rise, v @ b2.u + depth * tan_v + FLOOR_RISE_MARGIN)
-            rise_top = max(rise_top, v @ b2.u - depth * tan_v - FLOOR_RISE_MARGIN)
-
-    def floor_offset(t):
-        if t <= FLOOR_IN[1]:
-            return rise_top + (rise - rise_top) * (1.0 - smoother(ramp(t, *FLOOR_IN)))
-        return rise_top * (1.0 - smoother(ramp(t, *FLOOR_SETTLE)))
-
-    bl_anim.key_value(floor, "location",
-                      [(f, tuple(home_floor - b2.u * floor_offset(time_of(f))))
-                       for f in range(frame_of(FLOOR_IN[0]), frame_of(FLOOR_SETTLE[1]) + 1)],
+    floor.location = (target2[0], target2[1], floor_z)
+    bl_anim.key_value(floor.active_material.node_tree, 'nodes["Fade"].inputs[0].default_value',
+                      [(f, smoother(ramp(time_of(f), *FLOOR_FADE)))
+                       for f in range(frame_of(FLOOR_FADE[0]), frame_of(FLOOR_FADE[1]) + 1)],
                       interpolation='LINEAR')
-    bl_anim.key_visibility(floor, [(FRAME_START, False), (frame_of(FLOOR_IN[0]), True)])
+    bl_anim.key_visibility(floor, [(FRAME_START, False), (frame_of(FLOOR_FADE[0]), True)])
 
     # --- gli otto, sul pavimento, nella disposizione di v3/scene2b ---
     trio, r = screen_layout(rig.frame_width(lens, d0))
@@ -797,9 +791,11 @@ def build():
                               [(f, tuple(centre + (home - centre) * smoother(ramp(time_of(f), *TETRA_MOVE))))
                                for f in range(frame_of(TETRA_MOVE[0]), frame_of(TETRA_MOVE[1]) + 1)],
                               interpolation='LINEAR')
-            bl_anim.key_value(obj, "scale", [(frame_of(TETRA_IN[0]), (0.0,) * 3), (frame_of(TETRA_IN[1]), (r,) * 3),
-                                             (frame_of(TETRA_MOVE[0]), (r,) * 3),
-                                             (frame_of(TETRA_MOVE[1]), (size[key],) * 3)])
+            grow = [(f, (r * ease_out(ramp(time_of(f), *TETRA_IN)),) * 3)
+                    for f in range(frame_of(TETRA_IN[0]), frame_of(TETRA_IN[1]) + 1)]
+            move = [(f, (r + (size[key] - r) * smoother(ramp(time_of(f), *TETRA_MOVE)),) * 3)
+                    for f in range(frame_of(TETRA_MOVE[0]), frame_of(TETRA_MOVE[1]) + 1)]
+            bl_anim.key_value(obj, "scale", grow + move, interpolation='LINEAR')
             appear = TETRA_IN[0]
         elif key in SLIDE_IN:
             # da fuori dall'inquadratura, scivolando sul pavimento lungo la sua orizzontale
@@ -832,8 +828,11 @@ def build():
 
     scene.frame_set(FRAME_START)
     print(f"[scene-2 draft6] frame {FRAME_START}-{FRAME_END} a {FPS} fps ({END_AT:.3f} s); camera ferma, "
-          f"pavimento inclinato di {CAMERA_ELEVATION} gradi, sale di {rise:.1f} ({rise - rise_top:.1f} col bordo "
-          f"in vista)")
+          f"pavimento inclinato di {CAMERA_ELEVATION} gradi")
+    t = tc(13, 11)
+    x_in = x_pair + (x_out - x_pair) * ramp(t, *SPLIT) - PAIR_RADIUS
+    print(f"[scene-2 draft6] a 13:11 M e l'icosaedro hanno il bordo interno a {x_in / (x_out - PAIR_RADIUS - OUT_MARGIN):.2f} "
+          f"della mezza larghezza (1 = il bordo dell'immagine); escono del tutto a {SPLIT[1]:.2f} s")
     print(f"[scene-2 draft6] la coppia passa dai triangoli ancora presenti, al minimo, a {margin_min:.2f} "
           f"(unita' del piano di M; negativo = li tocca)")
     half_w = rig.frame_width(lens, d0) / 2.0

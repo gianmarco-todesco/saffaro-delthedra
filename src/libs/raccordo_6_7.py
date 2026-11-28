@@ -206,6 +206,45 @@ def _principled(mat):
     return next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
 
 
+def _horizon_fog(mat, near, far, frames):
+    """La nebbia sul pavimento lontano (draft7/scene-7, 2026-11-28): il
+    pavimento diventa trasparente con la distanza dalla camera, da `near`
+    (pieno) a `far` (trasparente), con un raccordo morbido, e lascia vedere
+    il fondo che ha dietro: sfuma esattamente nel colore del fondo, qualunque
+    sia, e la linea dell'orizzonte non c'e' piu'. (Una prima prova sfumava
+    in un colore fisso: il fondo cambia colore da un fotogramma all'altro, e
+    la linea restava.) Non c'e' sempre: il nodo 'Fog' la porta da
+    0 a 1 fra frames[0] e frames[1] e di nuovo a 0 fra frames[2] e frames[3],
+    i fotogrammi in cui l'orizzonte si vede. E' un trasparente mescolato al
+    materiale, non un volume: non costa quasi niente in Cycles."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    out = next(n for n in nodes if n.type == 'OUTPUT_MATERIAL')
+    surface = out.inputs["Surface"].links[0].from_socket
+    cam = nodes.new("ShaderNodeCameraData")
+    dist = nodes.new("ShaderNodeMapRange")
+    dist.interpolation_type = 'SMOOTHSTEP'
+    dist.inputs["From Min"].default_value = near
+    dist.inputs["From Max"].default_value = far
+    links.new(cam.outputs["View Distance"], dist.inputs["Value"])
+    fog = nodes.new("ShaderNodeValue")
+    fog.name = "Fog"
+    fog.outputs[0].default_value = 0.0
+    weight = nodes.new("ShaderNodeMath")
+    weight.operation = 'MULTIPLY'
+    links.new(dist.outputs["Result"], weight.inputs[0])
+    links.new(fog.outputs[0], weight.inputs[1])
+    clear = nodes.new("ShaderNodeBsdfTransparent")
+    mix = nodes.new("ShaderNodeMixShader")
+    links.new(weight.outputs[0], mix.inputs["Fac"])
+    links.new(surface, mix.inputs[1])
+    links.new(clear.outputs["BSDF"], mix.inputs[2])
+    links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    a, b, c, d = frames
+    bl_anim.key_value(mat.node_tree, 'nodes["Fog"].outputs[0].default_value',
+                      [(f, _smoother((f - a) / (b - a)) * (1.0 - _smoother((f - c) / (d - c))))
+                       for f in range(a, d + 1)], interpolation='LINEAR')
+
+
 def _fading_wire_material(kit, suffix, srgb, specular, roughness):
     """Un materiale opaco per gli spigoli, col nodo 'Fade' (1 = pieno)."""
     mat, nodes, links = kit.new_material(suffix)
@@ -329,7 +368,8 @@ def _hole(wall):
 # IL RACCORDO
 # =============================================================================
 
-def apply(assets_dir, data_file=DATA_FILE, background_corners=None, finale_floor_srgb=None):
+def apply(assets_dir, data_file=DATA_FILE, background_corners=None, finale_floor_srgb=None,
+          horizon_fog=None):
     """Il raccordo. `data_file` e' la fine della scena 6, relativa ad
     assets_dir (draft6 usa la sua): ne vengono anche il pavimento e il sole,
     intensita' del disco compresa.
@@ -339,7 +379,10 @@ def apply(assets_dir, data_file=DATA_FILE, background_corners=None, finale_floor
     sopra l'orizzonte quando la camera di Leo scende (al primo fotogramma non
     si vede, il raccordo non cambia); `finale_floor_srgb` e' il colore a cui
     passa il pavimento in M_PAINTED, perche' nel buco del muro la sua striscia
-    sia scura come la fascia in basso del quadro."""
+    sia scura come la fascia in basso del quadro.
+
+    `horizon_fog` (draft7): una nebbia sul pavimento lontano, perche' la linea
+    dell'orizzonte non sia netta; si veda _horizon_fog per le chiavi."""
     scene = bpy.context.scene
     fps = scene.render.fps
     with open(os.path.join(assets_dir, data_file), encoding="utf-8") as f:
@@ -558,6 +601,8 @@ def apply(assets_dir, data_file=DATA_FILE, background_corners=None, finale_floor
     floor = m_scene.build_floor(kit, d6["colors"]["floor"], fl["roughness"], fl["specular"], FLOOR_SIZE)
     z6 = c7[2] + k * (fl["z"] - c6[2])         # la quota della scena 6...
     floor.location = (c7[0], c7[1], z6)
+    if horizon_fog is not None:
+        _horizon_fog(floor.active_material, **horizon_fog)
     if finale_floor_srgb is not None:
         floor_bsdf = _principled(floor.active_material)
         bl_anim.key_value(floor.active_material.node_tree,

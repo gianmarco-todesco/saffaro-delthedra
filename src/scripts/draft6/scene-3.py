@@ -17,10 +17,13 @@ Cambio del 2026-11-21, l'inizio: i deltaedri non convessi sono infiniti,
 quindi sul pavimento ce ne sono di piu': i cinque di draft5, due altri
 deltaedri di Cundy e due nuovi, fatti per l'occasione attaccando tetraedri a
 caso sulle facce piu' esterne di un icosaedro e di un ottaedro (augmented).
-La scaletta dell'inizio (dopo resta quella di draft5):
-  0:05 - 2:23  compaiono uno dopo l'altro, da sinistra a destra, tutti
+La scaletta dell'inizio (dopo resta quella di draft5; 2026-11-22: le
+comparse durano un secondo in piu', fino a 3:23, e subito dopo gli altri
+svaniscono scaglionati, invece di rimpicciolire tutti insieme):
+  0:05 - 3:23  compaiono uno dopo l'altro, da sinistra a destra, tutti
                dentro l'immagine a EDGE_PIXELS dal bordo (footprint)
-  3:23 - 4:00  spariscono tutti (scala a 0), salvo il composto
+  3:23 - 4:23  spariscono, salvo il composto: svaniscono (trasparenza, non
+               scala) uno dopo l'altro, da sinistra a destra
   5:00         il composto si sdoppia (draft5: 8)
   9:00         sulla copia cresce il tetraedro nuovo (FIRST_GROW; draft5: 9,5)
   11           il secondo sdoppiamento, e poi come in draft5
@@ -199,9 +202,10 @@ def tc(seconds, frames=0):
 
 # --- la scaletta, in secondi ---
 APPEAR_START   = 0.2             # il primo deltaedro comincia a comparire...
-APPEAR_STAGGER = 0.25            # ... e gli altri dopo, a questo intervallo
+APPEAR_END     = tc(3, 23)       # ... l'ultimo e' intero qui (prima 2:23), gli altri in mezzo a intervalli uguali
 APPEAR_SECONDS = 0.5             # quanto ci mette uno a comparire
-VANISH         = (tc(3, 23), tc(4, 0))     # gli altri spariscono: a 4:00 c'e' solo il composto (draft5: 4 - 4,5)
+VANISH         = (tc(3, 23), tc(4, 23))    # gli altri svaniscono, da sinistra a destra: poi c'e' solo il composto
+VANISH_SECONDS = 0.5             # quanto ci mette uno a svanire
 SPLITS         = (5.0, 11.0, 12.0, 12.5)   # i primi sdoppiamenti... (draft5: il primo a 8)
 FIRST_GROW     = 9.0             # ... sulla prima copia il tetraedro nuovo cresce da qui (draft5: a meta' intervallo)
 SPEEDUP        = 0.92            # ... poi ogni intervallo e' tanto il precedente...
@@ -742,7 +746,13 @@ def build():
     xs = {"compound": cx}
     xs.update({key: spot[3] for key, spot in spots.items()})
     order = sorted(xs, key=xs.get)
-    appear = {key: APPEAR_START + n * APPEAR_STAGGER for n, key in enumerate(order)}
+    stagger = (APPEAR_END - APPEAR_SECONDS - APPEAR_START) / (len(order) - 1)
+    appear = {key: APPEAR_START + n * stagger for n, key in enumerate(order)}
+    # gli altri svaniscono nello stesso ordine, il primo a VANISH[0], l'ultimo
+    # in tempo per essere sparito a VANISH[1]
+    leaving = [key for key in order if key != "compound"]
+    vanish = {key: VANISH[0] + (VANISH[1] - VANISH_SECONDS - VANISH[0]) * n / (len(leaving) - 1)
+              for n, key in enumerate(leaving)}
 
     frames = list(range(FRAME_START, FRAME_END + 1))
     omega = 2.0 * math.pi / (CHAIN_SECONDS_PER_TURN * FPS)
@@ -827,25 +837,26 @@ def build():
             bl_anim.key_value(pivot, "scale", [(frame_of(t0), (0.0,) * 3),
                                                (frame_of(t0 + APPEAR_SECONDS), (1.0,) * 3)])
 
-    # --- gli altri: compaiono uno dopo l'altro, girano, spariscono ---
+    # --- gli altri: compaiono uno dopo l'altro, girano, svaniscono uno dopo l'altro ---
     for key, (path, hue) in OTHERS.items():
         Vk, faces, loc, _ = spots[key]
         c_k = story.pastel(hue)
         edges = sorted({tuple(sorted((f[k], f[(k + 1) % len(f)]))) for f in faces for k in range(len(f))})
-        obj, _ = skeleton(key, [Vector(tuple(v)) for v in Vk], [tuple(f) for f in faces], edges,
+        obj, rods = skeleton(key, [Vector(tuple(v)) for v in Vk], [tuple(f) for f in faces], edges,
                           glass_material(key, c_k), wire_material(key, c_k), frame)
         obj.location = tuple(loc)
         obj.rotation_mode = 'XYZ'
         phase = rng.uniform(0.0, 2.0 * math.pi)
         omega = 2.0 * math.pi / (OTHER_SECONDS_PER_TURN * FPS)
-        f_out = frame_of(VANISH[1])
+        f_out = frame_of(vanish[key] + VANISH_SECONDS)
         bl_anim.key_value(obj, "rotation_euler", [(FRAME_START, (0.0, 0.0, phase)),
                                                   (f_out, (0.0, 0.0, phase + omega * (f_out - FRAME_START)))],
                           interpolation='LINEAR')
         bl_anim.key_value(obj, "scale", [(frame_of(appear[key]), (0.0,) * 3),
-                                         (frame_of(appear[key] + APPEAR_SECONDS), (1.0,) * 3),
-                                         (frame_of(VANISH[0]), (1.0,) * 3), (f_out, (0.0,) * 3)])
-        bl_anim.key_visibility(obj, [(FRAME_START, True), (f_out + 1, False)])
+                                         (frame_of(appear[key] + APPEAR_SECONDS), (1.0,) * 3)])
+        for o in (obj, rods):
+            bl_anim.key_value(o, f'["{ALPHA_PROP}"]', [(frame_of(vanish[key]), 1.0), (f_out, 0.0)])
+            bl_anim.key_visibility(o, [(FRAME_START, True), (f_out + 1, False)])
 
     # --- nell'ultimo fotogramma le catene, gia' svanite, si nascondono: sono in
     # fila lungo il sole, e un raggio d'ombra che ne attraversa piu' di
